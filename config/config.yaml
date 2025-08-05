@@ -1,0 +1,8 @@
+genomes:
+  human: /opt/refdata-gex-GRCh38-2020-A
+  mouse: /opt/refdata-gex-mm10-2020-A
+
+paths:
+  metadata: config/metadata.csv
+  output_dir: results
+  r_script: scripts/scRNA_qc_plots.R
