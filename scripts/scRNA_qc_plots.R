@@ -21,15 +21,20 @@ for (file in args) {
     species <- "mouse"
     mt_pattern <- "^mt-"
   } else {
-    species <- "unknown"
+    species <- "human"
     mt_pattern <- "^MT-"
     warning("Species could not be inferred. Defaulting to human.")
   }
-
-  obj[["percent.mt"]] <- PercentageFeatureSet(obj, pattern = mt_pattern)
+  if (species=="human"){
+    obj <- Add_Cell_QC_Metrics(object = obj, species = "human")
+  } else if (species=="mouse"){
+    obj <- Add_Cell_QC_Metrics(object = obj, species = "mouse",add_cell_cycle=F)
+  }
+  obj$species = species
+  
 
   # QC plots
-  VlnPlot(obj, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), pt.size = 0.1)
+  QC_Plots_Combined_Vln(seurat_object = obj)
   FeatureScatter(obj, feature1 = "nCount_RNA", feature2 = "percent.mt")
 
   obj <- NormalizeData(obj)
@@ -41,12 +46,36 @@ for (file in args) {
   DimPlot(obj, reduction = "umap", group.by = "scDblFinder")
 
   seurat_list[[basename(file)]] <- obj
+  obj$orig.ident <- basename(file)
 }
 
 dev.off()
 
 # Merge all into one
-combined <- merge(seurat_list[[1]], y = seurat_list[-1], add.cell.ids = names(seurat_list), project = "combined")
+combined <- merge(seurat_list[[1]], y = seurat_list[-1],
+                  add.cell.ids = names(seurat_list), project = "combined")
+
+pdf("results/r_analysis/combined_qc_report.pdf")
+QC_Plots_Combined_Vln(seurat_object = combined)
+
+QC_Plot_UMIvsGene(seurat_object = combined,
+                  low_cutoff_gene = 600, high_cutoff_gene = 5500,
+                  low_cutoff_UMI = 500, high_cutoff_UMI = 50000)
+
+QC_Plot_GenevsFeature(seurat_object = combined,
+                      feature1 = "percent_mito", low_cutoff_gene = 600,
+                      high_cutoff_gene = 5500, high_cutoff_feature = 20)
+dev.off()
+
+# Downstream clustering
+combined <- FindNeighbors(combined, dims = 1:10)
+combined <- FindClusters(combined, resolution = 0.5)
+combined <- RunUMAP(combined, dims = 1:10)
+
+# Marker gene identification
+markers <- FindAllMarkers(combined, only.pos = TRUE,
+                          min.pct = 0.25, logfc.threshold = 0.25)
+write.csv(markers, file = "results/r_analysis/markers.csv", row.names = FALSE)
 
 # Output format based on user config
 output_type <- Sys.getenv("COMBINED_OUTPUT_TYPE", "sce")  # either 'sce' or 'anndata'
@@ -58,15 +87,5 @@ if (tolower(output_type) == "anndata") {
   sce <- as.SingleCellExperiment(combined)
   saveRDS(sce, file = "results/r_analysis/combined.rds")
 }
-
-# Downstream clustering
-combined <- FindNeighbors(combined, dims = 1:10)
-combined <- FindClusters(combined, resolution = 0.5)
-combined <- RunUMAP(combined, dims = 1:10)
-
-# Marker gene identification
-markers <- FindAllMarkers(combined, only.pos = TRUE, min.pct = 0.25, logfc.threshold = 0.25)
-write.csv(markers, file = "results/r_analysis/markers.csv", row.names = FALSE)
-
 # Save final Seurat object as RDS
 saveRDS(combined, file = "results/r_analysis/combined_seurat.rds")

@@ -15,8 +15,8 @@ RUN apt-get update && apt-get install -y \
 RUN pip3 install snakemake cellbender
 
 RUN R -e "install.packages('BiocManager')"
-RUN R -e "BiocManager::install(c('Seurat', 'scDblFinder', 'SingleCellExperiment', 'patchwork'))"
-RUN R -e "install.packages(c('ggplot2'))"
+RUN R -e "BiocManager::install(c('Seurat', 'scDblFinder', 'SingleCellExperiment', 'patchwork','SeuratDisk'))"
+RUN R -e "install.packages(c('ggplot2','scCustomize'))"
 
 # Add cellranger manually if necessary
 # You would need to ADD or COPY the extracted binary into /opt and add to PATH

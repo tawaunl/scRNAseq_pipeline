@@ -135,5 +135,5 @@ To change clustering resolution or genes used for PCA, edit `scRNA_qc_plots.R`.
 
 Tawaun Lucas  
 Postdoctoral Fellow, Genentech  
-lucas.tawaun@gene.com
+tawanl@gmail.com
 
